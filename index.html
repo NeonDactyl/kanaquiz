@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kana Reinforcement Quiz</title>
+    <!-- FIX: Load Tailwind CDN first so 'tailwind' is defined -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for the icon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" xintegrity="sha512-SnH5WK+bZxgPHs44uWIX+LLMDJd4qI8U8f6pS8Q0S7s/2x3K3c5c5z6GvGk+z8/Jt7+f+Q+Q+A+w==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <!-- Tailwind Configuration for System Dark Mode -->
+    <script>
+        tailwind.config = {
+            darkMode: 'media', // Respect system preference
+        }
+    </script>
+    <style>
+        /* Custom styles for aesthetic */
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Base background color set by Tailwind classes below */
+        }
+        .card {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .option-button {
+            transition: all 0.15s ease-in-out;
+        }
+        .option-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        /* Dark mode custom hover for buttons */
+        @media (prefers-color-scheme: dark) {
+            .option-button:hover {
+                background-color: rgba(67, 56, 202, 0.3) !important; /* Tailwind indigo-900/30 */
+            }
+        }
+        /* Style for the fixed toggle button */
+        #cheat-sheet-toggle {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 50;
+        }
+        /* Animation for modal entry/exit */
+        .modal-enter-active, .modal-leave-active {
+            transition: opacity 0.3s ease;
+        }
+        .modal-enter-from, .modal-leave-to {
+            opacity: 0;
+        }
+        /* Styling for the cheat sheet table cells */
+        .kana-cell {
+             padding: 4px;
+             text-align: center;
+             vertical-align: top;
+             min-width: 60px; /* Ensure columns have minimum width */
+        }
+    </style>
+</head>
+<!-- Apply light/dark mode classes to body -->
+<body class="p-4 md:p-8 min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900 transition-colors duration-300">
+
+    <div id="app" class="w-full max-w-lg">
+        <h1 class="text-4xl font-extrabold text-gray-900 dark:text-gray-100 mb-6 text-center transition-colors duration-300">
+            Kana Reinforcement Quiz
+        </h1>
+
+        <!-- Stats and Controls -->
+        <div class="flex justify-between items-center mb-6 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-md text-sm md:text-base text-gray-700 dark:text-gray-300 transition-colors duration-300">
+            <div id="stats">
+                Correct: <span id="correct-count" class="font-semibold text-green-600">0</span> /
+                Total: <span id="total-count" class="font-semibold">0</span>
+            </div>
+            <button id="reset-button" class="px-3 py-1 bg-red-500 text-white rounded-lg hover:bg-red-600 transition duration-150 ease-in-out text-sm">
+                Reset Stats
+            </button>
+        </div>
+
+        <!-- Character Set Selector -->
+        <div class="mb-6 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-md transition-colors duration-300">
+            <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Select Kana Set:</p>
+            <div class="flex space-x-2">
+                <button id="set-all" data-set="all" class="set-toggle px-3 py-1 text-sm rounded-lg bg-indigo-600 text-white font-bold transition duration-150">
+                    All Kana
+                </button>
+                <button id="set-hiragana" data-set="h" class="set-toggle px-3 py-1 text-sm rounded-lg bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-300 hover:bg-indigo-100 dark:hover:bg-indigo-900 transition duration-150">
+                    Hiragana
+                </button>
+                <button id="set-katakana" data-set="k" class="set-toggle px-3 py-1 text-sm rounded-lg bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-300 hover:bg-indigo-100 dark:hover:bg-indigo-900 transition duration-150">
+                    Katakana
+                </button>
+            </div>
+        </div>
+
+        <!-- Quiz Card -->
+        <div id="quiz-card" class="bg-white dark:bg-gray-800 card p-8 rounded-2xl transition-colors duration-300">
+            <!-- Question Display -->
+            <div id="question-area" class="text-center mb-8">
+                <!-- Mode Display -->
+                <p id="mode-display" class="text-lg text-indigo-500 font-semibold mb-2 dark:text-indigo-400"></p>
+                
+                <p class="text-xl text-gray-600 dark:text-gray-400 mb-4 transition-colors duration-300">What is the representation for this reading?</p>
+                
+                <!-- Kana or Romaji Question goes here -->
+                <div id="question-display" class="text-9xl font-bold text-indigo-700 dark:text-indigo-400 p-4 leading-none transition-colors duration-300">
+                    <!-- Character or Romaji goes here -->
+                </div>
+            </div>
+
+            <!-- Options Area (Multiple Choice) -->
+            <div id="options-container" class="grid grid-cols-2 gap-4">
+                <!-- Buttons generated by JavaScript -->
+            </div>
+
+            <!-- Feedback Message -->
+            <div id="feedback-message" class="mt-6 p-3 text-center rounded-lg font-semibold min-h-[48px]">
+                <!-- Feedback text goes here -->
+            </div>
+
+            <!-- Next Button (Hidden until answer is submitted) -->
+            <button id="next-button" class="w-full mt-4 py-3 bg-indigo-600 text-white text-lg font-bold rounded-lg hover:bg-indigo-700 transition duration-150 ease-in-out hidden">
+                Next Character
+            </button>
+        </div>
+    </div>
+    
+    <!-- Cheat Sheet Toggle Button (Fixed Bottom Right) -->
+    <button id="cheat-sheet-toggle" class="p-4 bg-indigo-600 text-white rounded-full shadow-lg hover:bg-indigo-700 transition duration-150 ease-in-out transform hover:scale-105" title="Toggle Cheat Sheet (Key: C)">
+        <i class="fas fa-table text-xl"></i>
+    </button>
+    
+    <!-- Kana Cheat Sheet Modal -->
+    <div id="cheat-sheet-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 modal-leave-to">
+        <!-- Backdrop -->
+        <div class="absolute inset-0 bg-gray-900 bg-opacity-70 dark:bg-opacity-80 backdrop-blur-sm" onclick="toggleCheatSheet()"></div>
+        
+        <!-- Modal Content -->
+        <div class="relative w-full max-w-4xl max-h-full bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 overflow-y-auto">
+            <h2 class="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4 flex justify-between items-center">
+                Kana Gojuon Chart
+                <span class="text-sm font-normal text-indigo-500">(Press 'C' or Esc to close)</span>
+            </h2>
+            
+            <div id="kana-chart-content" class="text-center">
+                <!-- Chart grid will be generated here by JavaScript -->
+            </div>
+
+            <!-- Close Button -->
+            <button onclick="toggleCheatSheet()" class="absolute top-3 right-3 p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-full transition">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Data for all basic Hiragana and Katakana
+        const fullKanaData = [
+            // Hiragana Gojuon
+            { char: "あ", romaji: "a", type: "h" }, { char: "い", romaji: "i", type: "h" }, { char: "う", romaji: "u", type: "h" }, { char: "え", romaji: "e", type: "h" }, { char: "お", romaji: "o", type: "h" },
+            { char: "か", romaji: "ka", type: "h" }, { char: "き", romaji: "ki", type: "h" }, { char: "く", romaji: "ku", type: "h" }, { char: "け", romaji: "ke", type: "h" }, { char: "こ", romaji: "ko", type: "h" },
+            { char: "さ", romaji: "sa", type: "h" }, { char: "し", romaji: "shi", type: "h" }, { char: "す", romaji: "su", type: "h" }, { char: "せ", romaji: "se", type: "h" }, { char: "そ", romaji: "so", type: "h" },
+            { char: "た", romaji: "ta", type: "h" }, { char: "ち", romaji: "chi", type: "h" }, { char: "つ", romaji: "tsu", type: "h" }, { char: "て", romaji: "te", type: "h" }, { char: "と", romaji: "to", type: "h" },
+            { char: "な", romaji: "na", type: "h" }, { char: "に", romaji: "ni", type: "h" }, { char: "ぬ", romaji: "nu", type: "h" }, { char: "ね", romaji: "ne", type: "h" }, { char: "の", romaji: "no", type: "h" },
+            { char: "は", romaji: "ha", type: "h" }, { char: "ひ", romaji: "hi", type: "h" }, { char: "ふ", romaji: "fu", type: "h" }, { char: "へ", romaji: "he", type: "h" }, { char: "ほ", romaji: "ho", type: "h" },
+            { char: "ま", romaji: "ma", type: "h" }, { char: "み", romaji: "mi", type: "h" }, { char: "む", romaji: "mu", type: "h" }, { char: "め", romaji: "me", type: "h" }, { char: "も", romaji: "mo", type: "h" },
+            { char: "や", romaji: "ya", type: "h" }, { char: "ゆ", romaji: "yu", type: "h" }, { char: "よ", romaji: "yo", type: "h" },
+            { char: "ら", romaji: "ra", type: "h" }, { char: "り", romaji: "ri", type: "h" }, { char: "る", romaji: "ru", type: "h" }, { char: "れ", romaji: "re", type: "h" }, { char: "ろ", romaji: "ro", type: "h" },
+            { char: "わ", romaji: "wa", type: "h" }, { char: "を", romaji: "wo", type: "h" }, { char: "ん", romaji: "n", type: "h" },
+
+            // Katakana Gojuon
+            { char: "ア", romaji: "a", type: "k" }, { char: "イ", romaji: "i", type: "k" }, { char: "ウ", romaji: "u", type: "k" }, { char: "エ", romaji: "e", type: "k" }, { char: "オ", romaji: "o", type: "k" },
+            { char: "カ", romaji: "ka", type: "k" }, { char: "キ", romaji: "ki", type: "k" }, { char: "ク", romaji: "ku", type: "k" }, { char: "ケ", romaji: "ke", type: "k" }, { char: "コ", romaji: "ko", type: "k" },
+            { char: "サ", romaji: "sa", type: "k" }, { char: "シ", romaji: "shi", type: "k" }, { char: "ス", romaji: "su", type: "k" }, { char: "セ", romaji: "se", type: "k" }, { char: "ソ", romaji: "so", type: "k" },
+            { char: "タ", romaji: "ta", type: "k" }, { char: "チ", romaji: "chi", type: "k" }, { char: "ツ", romaji: "tsu", type: "k" }, { char: "テ", romaji: "te", type: "k" }, { char: "ト", romaji: "to", type: "k" },
+            { char: "ナ", romaji: "na", type: "k" }, { char: "ニ", romaji: "ni", type: "k" }, { char: "ヌ", romaji: "nu", type: "k" }, { char: "ネ", romaji: "ne", type: "k" }, { char: "ノ", romaji: "no", type: "k" },
+            { char: "ハ", romaji: "ha", type: "k" }, { char: "ヒ", romaji: "hi", type: "k" }, { char: "フ", romaji: "fu", type: "k" }, { char: "ヘ", romaji: "he", type: "k" }, { char: "ホ", romaji: "ho", type: "k" },
+            { char: "マ", romaji: "ma", type: "k" }, { char: "ミ", romaji: "mi", type: "k" }, { char: "ム", romaji: "mu", type: "k" }, { char: "メ", romaji: "me", type: "k" }, { char: "モ", romaji: "mo", type: "k" },
+            { char: "ヤ", romaji: "ya", type: "k" }, { char: "ユ", romaji: "yu", type: "k" }, { char: "ヨ", romaji: "yo", type: "k" },
+            { char: "ラ", romaji: "ra", type: "k" }, { char: "リ", romaji: "ri", type: "k" }, { char: "ル", romaji: "ru", type: "k" }, { char: "レ", romaji: "re", type: "k" }, { char: "ロ", romaji: "ro", type: "k" },
+            { char: "ワ", romaji: "wa", type: "k" }, { char: "ヲ", romaji: "wo", type: "k" }, { char: "ン", romaji: "n", type: "k" }
+        ];
+        
+        // --- Data for Standard Gojuon Grid (Consonant Rows / Vowel Columns) ---
+        const VOWEL_HEADERS = ['A', 'I', 'U', 'E', 'O'];
+        const GROUP_HEADERS = ['A', 'K', 'S', 'T', 'N', 'H', 'M', 'Y', 'R', 'W', 'N'];
+        const KANA_GRID_MAP = [
+            // A  , I  , U  , E  , O
+            ['a', 'i', 'u', 'e', 'o'], // A-Row
+            ['ka', 'ki', 'ku', 'ke', 'ko'], // K-Row
+            ['sa', 'shi', 'su', 'se', 'so'], // S-Row
+            ['ta', 'chi', 'tsu', 'te', 'to'], // T-Row
+            ['na', 'ni', 'nu', 'ne', 'no'], // N-Row
+            ['ha', 'hi', 'fu', 'he', 'ho'], // H-Row
+            ['ma', 'mi', 'mu', 'me', 'mo'], // M-Row
+            ['ya', '', 'yu', '', 'yo'], // Y-Row (i and e gaps)
+            ['ra', 'ri', 'ru', 're', 'ro'], // R-Row
+            ['wa', 'wi (gap)', 'wu (gap)', 'we (gap)', 'wo'], // W-Row (note: wi/we are often missing/rarely used, mapping to blank)
+            ['n', '', '', '', ''], // N-Row
+        ];
+
+        // Global variables for App State and Local Storage
+        const KANA_STATS_KEY = 'kanaReinforcementStats';
+        let kanaStats = [];
+        let currentQuestion = null;
+        let quizActive = false; 
+        let currentMode = 'kanaToRomaji'; 
+        let currentKanaSet = 'all'; 
+        let isCheatSheetVisible = false; 
+
+        // DOM elements
+        const questionDisplayEl = document.getElementById('question-display');
+        const modeDisplayEl = document.getElementById('mode-display');
+        const optionsContainerEl = document.getElementById('options-container');
+        const feedbackMessageEl = document.getElementById('feedback-message');
+        const nextButtonEl = document.getElementById('next-button');
+        const correctCountEl = document.getElementById('correct-count');
+        const totalCountEl = document.getElementById('total-count');
+        const resetButtonEl = document.getElementById('reset-button');
+        const setToggles = document.querySelectorAll('.set-toggle');
+        // New DOM elements for Cheat Sheet
+        const cheatSheetToggleEl = document.getElementById('cheat-sheet-toggle');
+        const cheatSheetModalEl = document.getElementById('cheat-sheet-modal');
+        const kanaChartContentEl = document.getElementById('kana-chart-content');
+
+
+        // --- Local Storage Persistence Functions ---
+
+        /**
+         * Initializes kanaStats with default values (0 correct, 0 incorrect)
+         */
+        function initializeLocalStats() {
+            // Initialize with default stats
+            kanaStats = fullKanaData.map(kana => ({
+                ...kana,
+                stats: { correct: 0, incorrect: 0 }
+            }));
+            console.log("Stats initialized locally.");
+        }
+
+        /**
+         * Loads stats from Local Storage or initializes them if no data is found.
+         */
+        function loadStatsFromLocal() {
+            const storedData = localStorage.getItem(KANA_STATS_KEY);
+            
+            if (storedData) {
+                try {
+                    const savedStats = JSON.parse(storedData);
+                    
+                    // Merge saved stats into the full data structure, ensuring new characters are initialized
+                    kanaStats = fullKanaData.map(kana => {
+                        const saved = savedStats.find(s => s.char === kana.char);
+                        return {
+                            ...kana,
+                            stats: saved ? { 
+                                correct: parseInt(saved.correct) || 0, // Ensure numbers are parsed correctly
+                                incorrect: parseInt(saved.incorrect) || 0 
+                            } : { correct: 0, incorrect: 0 }
+                        };
+                    });
+                    console.log("Stats loaded from Local Storage.");
+                } catch (error) {
+                    console.error("Error parsing stored stats, resetting:", error);
+                    initializeLocalStats();
+                }
+            } else {
+                initializeLocalStats();
+            }
+
+            updateStatsDisplay();
+            // Start the quiz once data is ready by setting the default set
+            if (!currentQuestion) setActiveToggle('all');
+        }
+
+        /**
+         * Saves the current kanaStats to Local Storage.
+         */
+        function saveStatsToLocal() {
+            // Only save the necessary stat fields
+            const dataToSave = kanaStats.map(k => ({ 
+                char: k.char, 
+                correct: k.stats.correct, 
+                incorrect: k.stats.incorrect 
+            }));
+            
+            try {
+                localStorage.setItem(KANA_STATS_KEY, JSON.stringify(dataToSave));
+                // console.log("Stats saved to Local Storage.");
+            } catch (e) {
+                console.error("Error saving to Local Storage: ", e);
+            }
+        }
+
+
+        // --- Core Quiz Logic ---
+
+        function getRandomInt(max) {
+            return Math.floor(Math.random() * max);
+        }
+
+        /**
+         * Filters the main kanaStats list based on the currently selected set ('all', 'h', or 'k').
+         * @returns {Array} The filtered list of kana objects (with stats).
+         */
+        function getFilteredKanaSet() {
+            if (currentKanaSet === 'all') {
+                return kanaStats;
+            }
+            // 'h' for Hiragana, 'k' for Katakana
+            return kanaStats.filter(kana => kana.type === currentKanaSet);
+        }
+
+        // Weighted selection: higher weight for higher incorrect count
+        function getWeightedCharacter() {
+            // Use the currently selected subset of characters
+            const filteredKanaStats = getFilteredKanaSet(); 
+
+            // Handle the case where the selected set is empty
+            if (filteredKanaStats.length === 0) {
+                return null;
+            }
+
+            // Calculate total weight
+            let totalWeight = 0;
+            const weightedList = filteredKanaStats.map(kana => {
+                const { correct, incorrect } = kana.stats;
+                // Reinforcement formula: Min weight is 1. Weight increases with incorrect/correct ratio.
+                const weight = Math.max(1, Math.ceil(((incorrect + 1) / (correct + 1)) * 3));
+                totalWeight += weight;
+                return { kana, weight };
+            });
+
+            // Pick a random number up to the total weight
+            let randomWeight = getRandomInt(totalWeight);
+
+            // Iterate through the list to find the selected character
+            let cumulativeWeight = 0;
+            for (const item of weightedList) {
+                cumulativeWeight += item.weight;
+                if (randomWeight < cumulativeWeight) {
+                    return item.kana;
+                }
+            }
+            // Fallback (should be covered by the loop, but safety check)
+            return filteredKanaStats[getRandomInt(filteredKanaStats.length)];
+        }
+
+        /**
+         * Generates an array of 4 unique options including the correct one.
+         */
+        function generateOptions(correctKana, mode) {
+            let options = [];
+            
+            // Get the pool of items available for distractors, based on the current set filter.
+            const distractorPool = currentKanaSet === 'all' 
+                ? fullKanaData 
+                : fullKanaData.filter(k => k.type === currentKanaSet); 
+            
+            let distractors = [];
+
+            if (mode === 'kanaToRomaji') {
+                // Correct answer displayed as Romaji
+                options.push(correctKana.romaji);
+                
+                // Distractors are other unique Romaji readings from the FILTERED pool
+                distractors = distractorPool
+                    .map(k => k.romaji)
+                    .filter(r => r !== correctKana.romaji)
+                    .filter((value, index, self) => self.indexOf(value) === index); // Ensure unique Romaji strings
+                
+            } else { // romajiToKana
+                // Correct answer displayed as Kana
+                options.push(correctKana.char);
+
+                // Distractors are other unique Kana characters from the FILTERED pool 
+                // whose ROMAJI does not match the correct answer's ROMAJI
+                distractors = distractorPool
+                    .filter(k => k.romaji !== correctKana.romaji)
+                    .map(k => k.char);
+            }
+
+            // Select 3 unique incorrect options
+            let finalDistractors = [];
+            while (finalDistractors.length < 3 && distractors.length > 0) {
+                const idx = getRandomInt(distractors.length);
+                const chosen = distractors.splice(idx, 1)[0];
+                finalDistractors.push(chosen);
+            }
+
+            // Combine correct option and distractors
+            options = [...options, ...finalDistractors];
+            
+            // Shuffle the options
+            for (let i = options.length - 1; i > 0; i--) {
+                const j = getRandomInt(i + 1);
+                [options[i], options[j]] = [options[j], options[i]];
+            }
+
+            return options;
+        }
+
+        function generateNewQuestion() {
+            quizActive = true;
+            
+            // 1. Randomly select the quiz mode
+            currentMode = Math.random() < 0.5 ? 'kanaToRomaji' : 'romajiToKana';
+            
+            // 2. Get the character based on performance weight from the filtered set
+            currentQuestion = getWeightedCharacter();
+
+            if (!currentQuestion) {
+                questionDisplayEl.textContent = "N/A";
+                modeDisplayEl.textContent = "Please select a Kana set with available characters.";
+                optionsContainerEl.innerHTML = '';
+                feedbackMessageEl.textContent = '';
+                nextButtonEl.classList.add('hidden');
+                quizActive = false;
+                return;
+            }
+            
+            // 3. Set display based on mode
+            let questionText = '';
+            let modeLabel = '';
+            
+            if (currentMode === 'kanaToRomaji') {
+                questionText = currentQuestion.char;
+                modeLabel = `Mode: Kana (${currentQuestion.type === 'h' ? 'Hiragana' : 'Katakana'}) → Romaji`;
+                // Adjust font size for Kana
+                questionDisplayEl.classList.add('text-9xl');
+                questionDisplayEl.classList.remove('text-6xl');
+            } else { // romajiToKana
+                questionText = currentQuestion.romaji.toUpperCase();
+                modeLabel = `Mode: Romaji → Kana (${currentKanaSet === 'all' ? 'All' : currentKanaSet === 'h' ? 'Hiragana' : 'Katakana'})`;
+                // Adjust font size for Romaji
+                questionDisplayEl.classList.add('text-6xl');
+                questionDisplayEl.classList.remove('text-9xl');
+            }
+
+            questionDisplayEl.textContent = questionText;
+            modeDisplayEl.textContent = modeLabel;
+            
+            // 4. Generate and display options
+            const options = generateOptions(currentQuestion, currentMode);
+            renderOptions(options, currentQuestion.char, currentMode);
+            
+            // 5. Reset UI
+            feedbackMessageEl.textContent = '';
+            feedbackMessageEl.className = 'mt-6 p-3 text-center rounded-lg font-semibold min-h-[48px]';
+            nextButtonEl.classList.add('hidden');
+        }
+
+        /**
+         * Renders the option buttons, now including the number keybinding prefix.
+         */
+        function renderOptions(options, correctKanaChar, mode) {
+            optionsContainerEl.innerHTML = '';
+            
+            // Determine what the button should display and what its actual value is
+            const isRomajiAnswer = mode === 'kanaToRomaji';
+            const correctKana = fullKanaData.find(k => k.char === correctKanaChar);
+            const correctValue = isRomajiAnswer ? correctKana.romaji : correctKana.char;
+
+            options.forEach((optionText, index) => {
+                const button = document.createElement('button');
+                const keybindingNumber = index + 1; // 1, 2, 3, 4
+                
+                // Create the keybinding badge (e.g., (1)) in the top-left
+                const keyBadge = `<div class="absolute top-2 left-3 text-base font-medium text-indigo-500 dark:text-indigo-300">(${keybindingNumber})</div>`;
+
+                // Create the main option text element, centered
+                const optionContent = `<span class="flex-grow text-center">${optionText.toUpperCase()}</span>`;
+
+                // Set the button inner HTML
+                button.innerHTML = keyBadge + optionContent;
+
+
+                // Set the value used for comparison (Romaji string for K->R, Kana char for R->K)
+                let comparisonValue;
+                if (isRomajiAnswer) {
+                    comparisonValue = optionText; 
+                } else {
+                    comparisonValue = optionText; 
+                }
+
+                // Add 'relative' and centering flex classes. min-h is added to ensure height stability.
+                button.className = 'option-button bg-gray-100 text-gray-800 border-2 border-gray-200 hover:bg-indigo-100 dark:bg-gray-700 dark:text-gray-100 dark:border-gray-600 py-3 rounded-xl text-xl font-bold transition duration-150 relative flex justify-center items-center px-5 min-h-[64px]';
+                
+                // Add class for larger font if it's Kana option
+                if (!isRomajiAnswer) {
+                     button.classList.add('text-3xl');
+                     button.classList.remove('text-xl');
+                } else {
+                     button.classList.remove('text-3xl');
+                     button.classList.add('text-xl');
+                }
+
+                // Store the correct value and keybinding number for comparison/lookup
+                button.dataset.comparisonValue = comparisonValue; 
+                button.dataset.key = keybindingNumber; 
+
+                // The button's click handler will check its comparisonValue against the correctValue
+                button.onclick = () => checkAnswer(comparisonValue, correctValue, button, isRomajiAnswer);
+                optionsContainerEl.appendChild(button);
+            });
+        }
+
+        function updateStats(isCorrect) {
+            const charObj = kanaStats.find(k => k.char === currentQuestion.char);
+            if (charObj) {
+                if (isCorrect) {
+                    charObj.stats.correct++;
+                } else {
+                    charObj.stats.incorrect++;
+                }
+            }
+            updateStatsDisplay();
+            saveStatsToLocal(); // Save to Local Storage
+        }
+
+        /**
+         * Checks the user's selected answer against the correct value for the current mode.
+         */
+        function checkAnswer(selectedValue, correctValue, selectedButton, isRomajiAnswer) {
+            if (!quizActive) return; // Prevent double-clicking
+            quizActive = false;
+
+            const isCorrect = selectedValue.toLowerCase() === correctValue.toLowerCase();
+            updateStats(isCorrect);
+            
+            const allButtons = optionsContainerEl.querySelectorAll('button');
+            
+            // Define base classes to remove for highlighting
+            const baseClassRemoval = 'bg-gray-100 text-gray-800 border-gray-200 hover:bg-indigo-100 dark:bg-gray-700 dark:text-gray-100 dark:border-gray-600';
+
+            allButtons.forEach(btn => {
+                btn.disabled = true; // Disable all buttons
+                btn.classList.remove('hover:bg-indigo-100'); // Remove general hover effect
+                
+                // Check if this button holds the correct answer value
+                const btnCorrect = btn.dataset.comparisonValue.toLowerCase() === correctValue.toLowerCase();
+
+                if (btnCorrect) {
+                    // Highlight the correct answer (Green, fixed color for visibility)
+                    btn.className = btn.className.replace(baseClassRemoval, '');
+                    btn.classList.add('bg-green-500', 'text-white');
+                } else if (btn === selectedButton && !isCorrect) {
+                    // Highlight the incorrect selection (Red, fixed color for visibility)
+                    btn.className = btn.className.replace(baseClassRemoval, '');
+                    btn.classList.add('bg-red-500', 'text-white');
+                } else {
+                    // Dim other incorrect answers
+                    btn.classList.add('opacity-50');
+                }
+            });
+            
+            const correctDisplay = isRomajiAnswer ? correctValue.toUpperCase() : correctValue;
+            const questionDisplay = currentMode === 'kanaToRomaji' ? currentQuestion.char : currentQuestion.romaji.toUpperCase();
+
+            if (isCorrect) {
+                feedbackMessageEl.textContent = 'Correct! Great job.';
+                // Use light/dark specific colors for feedback box
+                feedbackMessageEl.className = 'mt-6 p-3 text-center rounded-lg font-semibold min-h-[48px] bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-300';
+            } else {
+                feedbackMessageEl.textContent = `Incorrect. The correct representation for ${questionDisplay} is ${correctDisplay}.`;
+                // Use light/dark specific colors for feedback box
+                feedbackMessageEl.className = 'mt-6 p-3 text-center rounded-lg font-semibold min-h-[48px] bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300';
+            }
+
+            nextButtonEl.classList.remove('hidden');
+        }
+
+        function updateStatsDisplay() {
+            let totalCorrect = 0;
+            let totalAttempts = 0;
+            
+            kanaStats.forEach(k => {
+                totalCorrect += k.stats.correct;
+                totalAttempts += k.stats.correct + k.stats.incorrect;
+            });
+
+            correctCountEl.textContent = totalCorrect;
+            totalCountEl.textContent = totalAttempts;
+        }
+
+        function resetAllStats() {
+            // Use a custom modal-like approach instead of confirm()
+            console.warn("Using window.confirm(). In a production environment, this should be replaced with a custom modal.");
+            if (!confirm('Are you sure you want to reset all your quiz statistics? This action cannot be undone.')) {
+                 return;
+            }
+            
+            localStorage.removeItem(KANA_STATS_KEY);
+            initializeLocalStats();
+            updateStatsDisplay();
+            // Start a new question based on the current set
+            setActiveToggle(currentKanaSet);
+        }
+
+        /**
+         * Updates the UI state when a new set is selected and generates a new question.
+         * @param {string} newSet - 'all', 'h', or 'k'.
+         */
+        function setActiveToggle(newSet) {
+            currentKanaSet = newSet;
+
+            setToggles.forEach(btn => {
+                // Remove active classes
+                btn.classList.remove('bg-indigo-600', 'text-white');
+                // Ensure default classes are present (inactive state)
+                btn.classList.add('bg-gray-200', 'text-gray-800', 'dark:bg-gray-700', 'dark:text-gray-300', 'hover:bg-indigo-100', 'dark:hover:bg-indigo-900');
+
+                // Apply active classes to the selected button
+                if (btn.dataset.set === newSet) {
+                    btn.classList.remove('bg-gray-200', 'text-gray-800', 'dark:bg-gray-700', 'dark:text-gray-300', 'hover:bg-indigo-100', 'dark:hover:bg-indigo-900');
+                    btn.classList.add('bg-indigo-600', 'text-white');
+                }
+            });
+
+            generateNewQuestion(); // Start new quiz with the selected set
+        }
+
+        /**
+         * Helper function to find kana characters for a given romaji reading.
+         */
+        function getKanaForRomaji(romaji) {
+            if (!romaji || romaji.includes('(gap)')) return { h: '', k: '' };
+
+            const h = fullKanaData.find(k => k.romaji === romaji.toLowerCase() && k.type === 'h')?.char || '';
+            const k = fullKanaData.find(k => k.romaji === romaji.toLowerCase() && k.type === 'k')?.char || '';
+            return { h, k };
+        }
+
+        // --- Cheat Sheet Logic ---
+
+        function renderKanaChart() {
+            let html = `
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg">
+                        <thead class="bg-gray-50 dark:bg-gray-700">
+                            <tr>
+                                <th class="px-3 py-2 text-center text-xs font-bold text-gray-500 dark:text-gray-300 uppercase tracking-wider sticky left-0 z-10 bg-gray-50 dark:bg-gray-700"></th>
+                                ${VOWEL_HEADERS.map(vowel => `<th class="px-3 py-2 text-center text-sm font-bold text-gray-700 dark:text-gray-100 uppercase tracking-wider">${vowel}</th>`).join('')}
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">`;
+
+            KANA_GRID_MAP.forEach((row, rowIndex) => {
+                const groupHeader = GROUP_HEADERS[rowIndex];
+                
+                html += `<tr>`;
+                
+                // Row Header (Consonant Group)
+                html += `<td class="px-3 py-2 text-center text-sm font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap sticky left-0 z-10 bg-gray-100 dark:bg-gray-700/50">${groupHeader}</td>`;
+
+                // Data Cells (Vowels)
+                row.forEach(romaji => {
+                    const { h, k } = getKanaForRomaji(romaji);
+                    
+                    if (!romaji || (!h && !k)) {
+                         // Empty cell
+                        html += `<td class="kana-cell bg-gray-50 dark:bg-gray-900/50 text-gray-400 text-xs">-</td>`;
+                    } else {
+                        html += `
+                            <td class="kana-cell hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition duration-150 border-x border-gray-100 dark:border-gray-700/50">
+                                <div class="text-xs font-medium text-gray-500 dark:text-gray-400">${romaji.toUpperCase()}</div>
+                                <div class="text-xl text-red-500 font-semibold">${h}</div>
+                                <div class="text-xl text-blue-500 font-semibold">${k}</div>
+                            </td>`;
+                    }
+                });
+                html += `</tr>`;
+            });
+
+            html += `</tbody></table></div>`;
+            kanaChartContentEl.innerHTML = html;
+        }
+
+        /**
+         * Toggles the visibility of the cheat sheet modal.
+         */
+        function toggleCheatSheet() {
+            isCheatSheetVisible = !isCheatSheetVisible;
+            if (isCheatSheetVisible) {
+                // Show modal with animation classes
+                cheatSheetModalEl.classList.remove('hidden', 'modal-leave-to');
+                cheatSheetModalEl.classList.add('modal-enter-active');
+            } else {
+                // Hide modal with animation classes
+                cheatSheetModalEl.classList.remove('modal-enter-active');
+                cheatSheetModalEl.classList.add('modal-leave-to');
+                // Use a timeout to fully hide it after the transition completes
+                setTimeout(() => {
+                    if (!isCheatSheetVisible) { // Double check the state hasn't reversed during timeout
+                        cheatSheetModalEl.classList.add('hidden');
+                    }
+                }, 300); 
+            }
+        }
+
+
+        /**
+         * Handles keyboard input for selection and navigation and cheat sheet toggle.
+         */
+        function handleKeydown(event) {
+             // If the cheat sheet is visible, only 'C' or 'Escape' should close it.
+            if (isCheatSheetVisible) {
+                if (event.key === 'c' || event.key === 'C' || event.key === 'Escape') {
+                    event.preventDefault();
+                    toggleCheatSheet();
+                }
+                return; 
+            }
+
+            // Prevent default behavior for number keys and space/enter to avoid scrolling/form submission
+            if (['1', '2', '3', '4', ' ', 'Enter', 'c', 'C'].includes(event.key)) {
+                event.preventDefault();
+            }
+            
+            // Toggle Cheat Sheet visibility with 'C'
+            if (event.key === 'c' || event.key === 'C') {
+                toggleCheatSheet();
+            }
+
+            if (quizActive) {
+                // Handle number key selection (1, 2, 3, 4)
+                const key = event.key;
+                if (key >= '1' && key <= '4') {
+                    const buttonToClick = optionsContainerEl.querySelector(`[data-key="${key}"]`);
+                    if (buttonToClick) {
+                        buttonToClick.click(); // Triggers checkAnswer
+                    }
+                }
+            } else {
+                // Handle Space or Enter for "Next" button when quiz is inactive
+                if (event.key === ' ' || event.key === 'Enter') {
+                    if (!nextButtonEl.classList.contains('hidden')) {
+                        nextButtonEl.click(); // Triggers generateNewQuestion
+                    }
+                }
+            }
+        }
+
+
+        // --- Event Listeners and Initialization ---
+
+        nextButtonEl.addEventListener('click', generateNewQuestion);
+        resetButtonEl.addEventListener('click', resetAllStats);
+        document.addEventListener('keydown', handleKeydown); // Added keyboard listener
+        
+        // Add listeners for set toggles
+        document.getElementById('set-all').addEventListener('click', () => setActiveToggle('all'));
+        document.getElementById('set-hiragana').addEventListener('click', () => setActiveToggle('h'));
+        document.getElementById('set-katakana').addEventListener('click', () => setActiveToggle('k'));
+        
+        // Add listener for cheat sheet toggle button
+        cheatSheetToggleEl.addEventListener('click', toggleCheatSheet);
+        
+        // Load stats and render chart when the app starts
+        window.onload = () => {
+             loadStatsFromLocal();
+             renderKanaChart(); // Generate the static chart content once
+        };
+
+    </script>
+</body>
+</html>
